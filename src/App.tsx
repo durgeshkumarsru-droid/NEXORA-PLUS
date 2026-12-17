@@ -231,6 +231,11 @@ export default function App() {
 
   const [saved, setSaved] = useState<string[]>([])
   const [pageLoading, setPageLoading] = useState(false)
+  const pullStartY = useRef(0)
+  const pullDistance = useRef(0)
+  const [pullRefreshing, setPullRefreshing] = useState(false)
+  const [pullAmount, setPullAmount] = useState(0)
+
   const [profileName, setProfileName] = useState('')
   const [profileLanguage, setProfileLanguage] = useState('English')
   const [profileEmail, setProfileEmail] = useState('')
@@ -1411,7 +1416,34 @@ export default function App() {
   }
 
   return (
-    <main className="app netflix-home">
+    <main
+      className="app netflix-home"
+      onTouchStart={e => {
+        pullStartY.current = window.scrollY <= 0 ? e.touches[0].clientY : 0
+        pullDistance.current = 0
+      }}
+      onTouchMove={e => {
+        if (!pullStartY.current || window.scrollY > 0) return
+        const distance = Math.max(0, e.touches[0].clientY - pullStartY.current)
+        pullDistance.current = Math.min(distance, 100)
+        setPullAmount(pullDistance.current)
+      }}
+      onTouchEnd={() => {
+        if (pullDistance.current >= 75) {
+          setPullRefreshing(true)
+          window.location.reload()
+          return
+        }
+        pullStartY.current = 0
+        pullDistance.current = 0
+        setPullAmount(0)
+      }}
+    >
+      {pullAmount > 0 && (
+        <div className="nx-pull-refresh">
+          {pullRefreshing ? 'Refreshing...' : pullAmount >= 75 ? 'Release to refresh' : 'Pull down to refresh'}
+        </div>
+      )}
       <header className="nx-header">
         <div className="nx-brand"><span>N</span> NEXORA<small>+</small></div>
         <div className="nx-header-actions">

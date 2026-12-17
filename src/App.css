@@ -3015,3 +3015,14 @@ button, a {
   border: 1px solid #403541;
   border-radius: 12px;
 }
+
+.nx-pull-refresh {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  padding: 12px;
+  text-align: center;
+  color: #fff;
+  background: #1a080a;
+  font-size: 13px;
+}
