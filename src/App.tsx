@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Capacitor } from '@capacitor/core'
+import { App as CapacitorApp } from '@capacitor/app'
 import { supabase } from './supabase'
 import PhoneInput from 'react-phone-number-input'
 import 'react-phone-number-input/style.css'
@@ -252,13 +253,16 @@ export default function App() {
 
   function navigateView(next: any) {
     viewStack.current.push({ ...currentView.current })
+    if (!Capacitor.isNativePlatform()) {
+      window.history.pushState({ nexora: true }, '', window.location.href)
+    }
     if ('page' in next) setPage(next.page)
     if ('selectedMovie' in next) setSelectedMovie(next.selectedMovie)
     if ('adminMode' in next) setAdminMode(next.adminMode)
     if ('profileSection' in next) setProfileSection(next.profileSection)
   }
 
-  function handleAppBack() {
+  function handleAppBack(): boolean {
     const previous = viewStack.current.pop()
 
     if (previous) {
@@ -266,40 +270,58 @@ export default function App() {
       setSelectedMovie(previous.selectedMovie)
       setAdminMode(previous.adminMode)
       setProfileSection(previous.profileSection)
-    } else if (currentView.current.selectedMovie) {
-      setSelectedMovie(null)
-    } else if (currentView.current.profileSection) {
-      setProfileSection('')
-    } else if (currentView.current.adminMode) {
-      setAdminMode(false)
-    } else if (currentView.current.page !== 'Home') {
-      setPage('Home')
+      return true
     }
 
-    window.history.pushState({ nexora: true }, '', window.location.href)
+    const view = currentView.current
+
+    if (view.selectedMovie) {
+      setSelectedMovie(null)
+      return true
+    }
+
+    if (view.profileSection) {
+      setProfileSection('')
+      return true
+    }
+
+    if (view.adminMode) {
+      setAdminMode(false)
+      return true
+    }
+
+    if (view.page !== 'Home') {
+      setPage('Home')
+      return true
+    }
+
+    return false
   }
 
   useEffect(() => {
-    const addHistoryEntry = () => {
-      window.history.pushState({ nexora: true }, '', window.location.href)
-    }
-
-    addHistoryEntry()
-
-    const onPopState = () => {
+    const onBrowserBack = () => {
       handleAppBack()
-      addHistoryEntry()
     }
 
-    window.addEventListener('popstate', onPopState)
+    const onNativeBack = () => {
+      if (!handleAppBack()) {
+        void CapacitorApp.exitApp()
+      }
+    }
 
-    window.addEventListener('nexoraNativeBack', handleAppBack)
+    if (!Capacitor.isNativePlatform()) {
+      window.history.pushState({ nexora: true }, '', window.location.href)
+      window.addEventListener('popstate', onBrowserBack)
+    }
+
+    window.addEventListener('nexoraNativeBack', onNativeBack)
 
     return () => {
-      window.removeEventListener('popstate', onPopState)
-      window.removeEventListener('nexoraNativeBack', handleAppBack)
+      window.removeEventListener('popstate', onBrowserBack)
+      window.removeEventListener('nexoraNativeBack', onNativeBack)
     }
   }, [])
+
   useEffect(() => {
     const video = document.querySelector<HTMLVideoElement>('#movie-player video')
     const audio = audioRef.current
