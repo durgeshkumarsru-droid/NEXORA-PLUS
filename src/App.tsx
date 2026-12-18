@@ -205,6 +205,7 @@ export default function App() {
   const [showForgotPassword, setShowForgotPassword] = useState(false)
   const [isSignup, setIsSignup] = useState(false)
   const [phone, setPhone] = useState('')
+  const [loginMethod, setLoginMethod] = useState<'phone' | 'email'>('phone')
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [search, setSearch] = useState('')
@@ -617,26 +618,41 @@ export default function App() {
     setMessage('')
 
     try {
-      if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) {
-        setMessage('Enter a valid mobile number with country code.')
-        return
-      }
-
       if (isSignup) {
+        if (!/^\\+[1-9]\\d{7,14}$/.test(phone.trim())) {
+          setMessage('Enter a valid mobile number with country code.')
+          return
+        }
+        if (!email.trim()) {
+          setMessage('Please enter your email address.')
+          return
+        }
+
         const { error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: {
-            data: { phone: phone.trim() }
-          }
+          options: { data: { phone: phone.trim() } }
         })
 
-        if (error) {
-          setMessage(error.message)
-        } else {
-          setMessage('Account created! Please check your email to confirm your account.')
+        setMessage(error ? error.message : 'Account created! Please check your email to confirm your account.')
+      } else if (loginMethod === 'email') {
+        if (!email.trim()) {
+          setMessage('Please enter your Gmail address.')
+          return
         }
+
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password
+        })
+
+        setMessage(error ? error.message : 'Login successful!')
       } else {
+        if (!/^\\+[1-9]\\d{7,14}$/.test(phone.trim())) {
+          setMessage('Enter a valid mobile number with country code.')
+          return
+        }
+
         const { data, error } = await supabase.functions.invoke(
           'phone-password-login',
           { body: { phone: phone.trim(), password } }
@@ -736,18 +752,26 @@ export default function App() {
           <div className="logo">NEXORA<span>+</span></div>
           <h1>{isSignup ? 'Create Account' : 'Welcome Back'}</h1>
           <p className="auth-subtitle">Your world of entertainment</p>
+          {!isSignup && (
+            <div className="auth-method-switch">
+              <button type="button" className={loginMethod === 'phone' ? 'active' : ''} onClick={() => { setLoginMethod('phone'); setMessage('') }}>Mobile</button>
+              <button type="button" className={loginMethod === 'email' ? 'active' : ''} onClick={() => { setLoginMethod('email'); setMessage('') }}>Gmail</button>
+            </div>
+          )}
           <form onSubmit={handleAuth}>
-            <PhoneInput
-              international
-              defaultCountry="IN"
-              placeholder="Enter mobile number"
-              value={phone || undefined}
-              onChange={value => setPhone(value || '')}
-            />
-            {isSignup && (
+            {(isSignup || loginMethod === 'phone') && (
+              <PhoneInput
+                international
+                defaultCountry="IN"
+                placeholder="Enter mobile number"
+                value={phone || undefined}
+                onChange={value => setPhone(value || '')}
+              />
+            )}
+            {(isSignup || loginMethod === 'email') && (
               <input
                 type="email"
-                placeholder="Email address"
+                placeholder="Enter Gmail address"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
